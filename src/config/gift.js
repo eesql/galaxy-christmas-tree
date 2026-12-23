@@ -8,13 +8,16 @@ export function modeOf(search) {
 
 export const asset = (path, base = import.meta.env?.BASE_URL ?? './') => base + path;
 
+const recipient = '亲爱的小朋友';
+
 export const gift = {
   greeting: 'Merry Christmas',
   themeId: 'pinkGold',
-  name: '亲爱的你',
+  name: recipient,
+  showCaptions: false,
   shapes: true,
   blessing: {
-    to: '致亲爱的你',
+    to: '致' + recipient,
     lines: [
       '今年，想送你一棵特别的圣诞树。',
       '我把一起看过的风景，',
@@ -24,7 +27,7 @@ export const gift = {
     sender: '圣诞老人',
     fireworkText: '愿你岁岁平安',
   },
-  // 放入 public/audio 后可改为 { src: 'audio/gift.mp3', volume: 0.55, loop: true }
+  // gift-media/music/ 下的 MP3 优先于此处的默认配乐。
   music: null,
   memories: [
     ['12.18', '第一场雪落下时，我们都忘了撑伞。'],
@@ -48,5 +51,19 @@ export function prepareGift(config) {
     themeId: Object.hasOwn(THEMES, config.themeId) ? config.themeId : 'classicEmerald',
     music: config.music && { ...config.music, src: asset(config.music.src) },
     memories: memories.map(row => ({ ...row, src: asset(row.src) })),
+  };
+}
+
+// Vite 已解析素材 URL（可能包含子目录和哈希），不要再拼接 BASE_URL。
+export function withMedia(config, photos, music) {
+  const order = new Intl.Collator('zh-CN', { numeric: true });
+  const paths = Object.keys(photos).sort(order.compare).slice(0, 25);
+  const song = Object.keys(music).sort(order.compare)[0];
+  return {
+    ...config,
+    memories: paths.length ? paths.map((path, i) => ({
+      id: 'local-' + i, src: photos[path], duration: 5000,
+    })) : config.memories,
+    music: song ? { volume: 0.55, loop: true, ...config.music, src: music[song] } : config.music,
   };
 }

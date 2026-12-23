@@ -81,8 +81,7 @@ export class HandController {
   }
 
   async toggle() {
-    if (this.loading) return this.enabled;
-    if (this.enabled) {
+    if (this.loading || this.enabled) {
       this.stop();
       return false;
     }
@@ -93,6 +92,7 @@ export class HandController {
   async start() {
     if (this.enabled || this.loading) return;
     this.loading = true;
+    const attempt = this.attempt = Symbol();
     this.onStateChange({ active: false, loading: true, message: '请求摄像头权限…' });
 
     try {
@@ -100,7 +100,7 @@ export class HandController {
         throw new Error('当前浏览器或非 HTTPS/Localhost 环境不支持摄像头调用');
       }
 
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           width: { ideal: 160, max: 200 },
           height: { ideal: 120, max: 160 },
@@ -110,12 +110,20 @@ export class HandController {
         audio: false,
       });
 
-      this.video.srcObject = this.stream;
+      // A replay or close can cancel while the browser permission prompt is open.
+      if (this.attempt !== attempt) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      this.stream = stream;
+      this.video.srcObject = stream;
       await this.video.play();
+      if (this.attempt !== attempt) return;
 
       if (!this.handLandmarker) {
         this.onStateChange({ active: false, loading: true, progress: 2, message: '加载模型 0%…' });
-        this.handLandmarker = await this._createLandmarker((pct) => {
+        const model = await this._createLandmarker((pct) => {
+          if (this.attempt !== attempt) return;
           this.onStateChange({
             active: false,
             loading: true,
@@ -123,6 +131,11 @@ export class HandController {
             message: pct >= 100 ? '初始化手势引擎…' : `加载模型 ${pct}%…`,
           });
         });
+        if (this.attempt !== attempt) {
+          model.close();
+          return;
+        }
+        this.handLandmarker = model;
       }
 
       this.enabled = true;
@@ -133,8 +146,8 @@ export class HandController {
       this._emitLabel('等待手势…', false);
       this._loop();
     } catch (err) {
+      if (this.attempt !== attempt) return;
       this.stop();
-      this.loading = false;
       const msg = this._friendlyError(err);
       this.onStateChange({ active: false, loading: false, progress: null, error: msg });
     }
@@ -480,6 +493,9 @@ export class HandController {
   }
 
   stop() {
+    this.attempt = null;
+    this.loading = false;
+    this.pendingMode = null;
     this.enabled = false;
     this.fireworksGesture = null;
     cancelAnimationFrame(this.rafId);

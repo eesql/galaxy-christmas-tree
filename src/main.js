@@ -1,7 +1,7 @@
 import './style.css';
 import { modeOf, gift, prepareGift } from './config/gift.js';
 import { Experience } from './scene/Experience.js';
-import { HandController } from './interaction/HandController.js';
+import { GestureControls } from './ui/GestureControls.js';
 import { Controls } from './ui/Controls.js';
 import { setupMobileLandscape } from './ui/MobileLandscape.js';
 import { SoundEngine } from './audio/SoundEngine.js';
@@ -61,7 +61,12 @@ async function start() {
   if (isGift) {
     document.body.className = 'gift-mode';
     const { startGift } = await import('./story/startGift.js');
-    return startGift(canvas, prepareGift(gift), showFatalError);
+    let config = prepareGift(gift);
+    if (import.meta.env.DEV || import.meta.env.MODE === 'gift') {
+      const { loadLocalGift } = await import('./config/localGift.js');
+      config = loadLocalGift(config);
+    }
+    return startGift(canvas, config, showFatalError);
   }
   const sound = new SoundEngine({ deferStart: true });
   const tryUnlockAudio = (e) => {
@@ -114,13 +119,12 @@ async function start() {
     onIntroComplete: () => {
       controls?.playIntroPoetry();
       syncPlayback();
-      handController.schedulePreload();
+      gestures.handController.schedulePreload();
     },
     onFocusChange: (photoId) => {
       controls?.syncModeUI();
       if (photoId) sound.playSfx('flip');
     },
-    onReticleUpdate: (st) => controls?.updateReticle(st),
     onCanvasTap: () => landscape?.toggleControls(),
     onPhotoFireworksChange: (playing, failed) => {
       controls?.syncPhotoFireworksUI(playing, failed);
@@ -129,39 +133,14 @@ async function start() {
     playFireworksWithoutPhotos: (complete) => controls.playFireworksWithoutPhotos(complete),
   });
 
-  const handController = new HandController({
-    video: document.getElementById('webcam-video'),
-    previewCanvas: document.getElementById('webcam-canvas'),
-    onStateChange: (st) => controls?.handleCamState(st),
-    onGestureLabel: (text, active) => controls?.handleGestureLabel(text, active),
-    onFireworksGesture: () => controls?.startFireworks(),
-    onModeCommand: (mode) => {
-      if (experience.photoFireworks.playing) return;
-      if (mode === 'SCATTER' && experience.mode === 'FOCUS') return;
-      if (experience.mode !== mode) {
-        experience.setMode(mode);
-        controls?.syncModeUI();
-        sound.playSfx(mode === 'SCATTER' ? 'explode' : 'gather');
-      }
-    },
-    hasPhotos: () =>
-      experience.photoWall.hasVisiblePhotos() &&
-      (experience.mode === 'SCATTER' || experience.mode === 'FOCUS'),
-    onPinchGrab: (ndcX, ndcY) => {
-      experience.grabNearestPhoto(ndcX, ndcY, true);
-    },
-    onPinchRelease: () => experience.releasePinchedPhoto(),
-    onPinchSpark: (ndcX, ndcY) => {
-      experience.triggerSparkAtNDC(ndcX, ndcY);
-    },
-    onFrame: (handState, dt) => {
-      experience.applyHandInput(handState, dt);
-    },
+  const gestures = new GestureControls({
+    experience, sound, button: document.getElementById('btn-cam'),
+    onFireworks: () => controls.startFireworks(),
+    onModeChange: () => controls.syncModeUI(),
   });
 
   controls = new Controls({
     experience,
-    handController,
     photoStore,
     sharedTree,
     sound,

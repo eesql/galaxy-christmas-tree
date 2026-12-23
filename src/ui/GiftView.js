@@ -48,7 +48,7 @@ export class GiftView {
   }
 
   caption(row) {
-    if (row) this.show(row.date, row.caption);
+    if (this.gift.showCaptions && (row?.date || row?.caption)) this.show(row.date, row.caption);
     else this.message.hidden = true;
   }
 
@@ -83,7 +83,7 @@ export class GiftView {
     const image = this.root.querySelector('.gift-still');
     for (const row of rows) {
       image.src = row.src;
-      image.alt = row.caption;
+      image.alt = row.caption || '回忆照片';
       this.caption(row);
       await wait(row.duration, signal);
     }

@@ -2,6 +2,7 @@ import './gift.css';
 import { Experience } from '../scene/Experience.js';
 import { SoundEngine } from '../audio/SoundEngine.js';
 import { heart, nameCloud, shapeAt, SHAPE_MS } from '../scene/shapes.js';
+import { GestureControls } from '../ui/GestureControls.js';
 import { GiftView } from '../ui/GiftView.js';
 import { BlessingFinale } from '../ui/BlessingFinale.js';
 import { StoryDirector, ending, wait } from './StoryDirector.js';
@@ -53,6 +54,7 @@ export function startGift(canvas, gift, showError) {
     paused: true,
     keepTreeAfterShow: true,
     onError: msg => {
+      gestures.stop();
       director.skip();
       sound.setPageHidden(true);
       showError(msg);
@@ -88,8 +90,22 @@ export function startGift(canvas, gift, showError) {
     scene.setAutoRotate(!reduced);
     scene.finishIntro();
     scene.resetView();
-    photos.textContent = '浏览照片';
+    syncPhotos();
     view.stage('explore');
+  });
+
+  function syncPhotos() {
+    photos.textContent = scene.mode === 'TREE' ? '浏览照片' : '回到树下';
+  }
+
+  const gestures = new GestureControls({
+    experience: scene, sound, button: view.buttons.gestures,
+    interactive: () => view.root.dataset.stage === 'explore',
+    onModeChange: syncPhotos,
+    onFireworks: () => {
+      scene.applyHandInput(null, 0);
+      director.play([fireworks]).catch(error => showError(error.message));
+    },
   });
 
   function intro(signal) {
@@ -145,6 +161,7 @@ export function startGift(canvas, gift, showError) {
   }
 
   function play() {
+    gestures.stop();
     sound.restartMusic();
     director.play([intro, signal => view.letter(signal, reduced), gallery, dedication, fireworks])
       .catch(error => showError(error.message));
@@ -161,7 +178,7 @@ export function startGift(canvas, gift, showError) {
   photos.onclick = () => {
     const browse = scene.mode === 'TREE';
     scene.setMode(browse ? 'SCATTER' : 'TREE');
-    photos.textContent = browse ? '回到树下' : '浏览照片';
+    syncPhotos();
   };
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
