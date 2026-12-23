@@ -1,0 +1,72 @@
+export class StoryDirector {
+  constructor(reset) {
+    this.reset = reset;
+    this.run = null;
+  }
+
+  skip() {
+    this.run?.abort();
+    this.run = null;
+    this.reset();
+  }
+
+  async play(steps) {
+    this.skip();
+    const run = new AbortController();
+    this.run = run;
+    try {
+      for (const step of steps) {
+        if (run.signal.aborted) return;
+        await step(run.signal);
+      }
+    } catch (error) {
+      if (!run.signal.aborted) throw error;
+    } finally {
+      // 重播可能已经接管场景，旧流程只能清理自己的监听。
+      if (this.run === run) this.skip();
+    }
+  }
+}
+
+// 只累计连续可见的帧。浏览器切回前台时先重建时间基准。
+export function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    let frame;
+    let previous;
+    let elapsed = 0;
+
+    function cleanup() {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', onVisibility);
+      signal.removeEventListener('abort', abort);
+    }
+
+    function abort() {
+      cleanup();
+      reject(new DOMException('Story cancelled', 'AbortError'));
+    }
+
+    function tick(now) {
+      if (previous !== undefined) elapsed += now - previous;
+      previous = now;
+      if (elapsed >= ms) {
+        cleanup();
+        resolve();
+      } else {
+        frame = requestAnimationFrame(tick);
+      }
+    }
+
+    function onVisibility() {
+      cancelAnimationFrame(frame);
+      previous = undefined;
+      if (!document.hidden) frame = requestAnimationFrame(tick);
+    }
+
+    if (signal.aborted) return abort();
+    if (!Number.isFinite(ms) || ms <= 0) return resolve();
+    signal.addEventListener('abort', abort);
+    document.addEventListener('visibilitychange', onVisibility);
+    onVisibility();
+  });
+}
