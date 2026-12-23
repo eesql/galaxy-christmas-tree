@@ -164,6 +164,9 @@ export function startGift(canvas, gift, showError) {
     gestures.stop();
     sound.restartMusic();
     director.play([intro, signal => view.letter(signal, reduced), gallery, dedication, fireworks])
+      .then(completed => {
+        if (completed) return gestures.handController.start();
+      })
       .catch(error => showError(error.message));
   }
   const syncSound = () => {

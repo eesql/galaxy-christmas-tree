@@ -16,11 +16,14 @@ export class StoryDirector {
     this.run = run;
     try {
       for (const step of steps) {
-        if (run.signal.aborted) return;
+        if (run.signal.aborted) return false;
         await step(run.signal);
       }
+      // 跳过最后一幕也可能正常 resolve，不能误触发演出后的摄像头授权。
+      return !run.signal.aborted;
     } catch (error) {
       if (!run.signal.aborted) throw error;
+      return false;
     } finally {
       // 重播可能已经接管场景，旧流程只能清理自己的监听。
       if (this.run === run) this.skip();

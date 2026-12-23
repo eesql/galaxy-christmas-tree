@@ -9,7 +9,6 @@ export class GestureControls {
     this.handReticle = document.getElementById('hand-reticle');
     this.btnCamCollapse = document.getElementById('btn-cam-collapse');
     this.btnCamClose = document.getElementById('btn-cam-close');
-    this.camCollapsed = false;
     this._lastReticle = { visible: false, px: -1, py: -1, locked: false, pinching: false };
     this.gestureBadge = document.getElementById('gesture-badge');
     this.camProgress = document.getElementById('cam-progress');
@@ -45,6 +44,7 @@ export class GestureControls {
         if (interactive() || !handState.detected) experience.applyHandInput(handState, dt);
       },
     });
+    this.setCamCollapsed(true);
     experience.onReticleUpdate = state => this.updateReticle(state);
     window.addEventListener('pagehide', () => this.stop());
     this.btnCam.addEventListener('click', () => {
@@ -90,6 +90,7 @@ export class GestureControls {
       this.camHud.classList.remove('hidden');
     } else {
       this.camHud.classList.add('hidden');
+      this.setCamCollapsed(true);
     }
     if (this.camProgress && this.camProgressBar) {
       if (loading && typeof progress === 'number') {
@@ -101,7 +102,6 @@ export class GestureControls {
       }
     }
     if (error) {
-      this.setCamCollapsed(false);
       this.camError.textContent = error;
       this.camError.classList.remove('hidden');
       this.gestureBadge.textContent = '手势不可用';

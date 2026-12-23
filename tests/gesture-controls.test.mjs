@@ -85,3 +85,20 @@ test('cancellation during model initialization closes the late model', async t =
   assert.equal(hand.handLandmarker, null);
   assert.equal(hand.enabled, false);
 });
+
+test('camera starts collapsed, keeps errors compact and resets on close', t => {
+  const button = mockBrowser(t);
+  const gestures = new GestureControls({
+    experience: { setGesturePerformanceMode() {} }, button,
+  });
+  assert.equal(gestures.handController.previewVisible, false);
+  gestures.handleCamState({ loading: true });
+  gestures.handleCamState({ active: true });
+  assert.equal(gestures.btnCamCollapse.textContent, '展开');
+  gestures.setCamCollapsed(false);
+  assert.equal(gestures.handController.previewVisible, true);
+  gestures.handleCamState({ active: false, loading: false });
+  gestures.handleCamState({ error: '未获得摄像头权限' });
+  assert.equal(gestures.camError.textContent, '未获得摄像头权限');
+  assert.equal(gestures.handController.previewVisible, false);
+});

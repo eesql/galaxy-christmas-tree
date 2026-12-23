@@ -126,3 +126,13 @@ test('shape animation receives bounded visible time and stops on abort', async t
   await assert.rejects(next, { name: 'AbortError' });
   assert.equal(elapsed.length, 4);
 });
+
+test('only a natural finish can start post-show gestures, even when skipping the last step', async () => {
+  const director = new StoryDirector(() => {});
+  const last = Promise.withResolvers();
+  const first = director.play([() => last.promise]);
+  director.skip();
+  last.resolve();
+  assert.equal(await first, false);
+  assert.equal(await director.play([async () => {}]), true);
+});
