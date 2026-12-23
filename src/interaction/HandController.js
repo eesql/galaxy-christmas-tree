@@ -324,15 +324,21 @@ export class HandController {
     const tips = [8, 12, 16, 20];
     let sumDist = 0;
     let extendedFingers = 0;
+    let curledFingers = 0;
     for (const [finger, tip] of tips.entries()) {
       const tipDistance = Math.hypot(lm[tip].x - wrist.x, lm[tip].y - wrist.y);
       sumDist += tipDistance;
       const joint = lm[tip - 2];
       const jointDistance = Math.hypot(joint.x - wrist.x, joint.y - wrist.y);
-      if (tipDistance - jointDistance > palmSize * 0.20) extendedFingers |= 1 << finger;
+      const extension = (tipDistance - jointDistance) / palmSize;
+      if (extension > 0.20) extendedFingers |= 1 << finger;
+      if (extension < -0.08) curledFingers++;
     }
     const openScore = sumDist / (4 * palmSize);
     const pinchRatio = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
+    // 握拳时拇指经常贴住食指。至少三根指尖收回到第二关节内侧且
+    // 没有手指伸直时，优先判作拳头，允许一根被遮挡的手指出现偏差。
+    const curledFist = extendedFingers === 0 && curledFingers >= 3 && openScore < 1.38;
     const fingerCount = extendedFingers === 7 ? 3 : extendedFingers === 3 ? 2 : extendedFingers === 1 ? 1 : 0;
     const fireworksLabel = this._trackFireworksGesture(pinchRatio >= 0.36 && !this.isPinching ? fingerCount : 0, now);
 
@@ -369,7 +375,11 @@ export class HandController {
 
     let label = '移手旋转 · 远近缩放';
 
-    if (pinchRatio < 0.36) {
+    if (curledFist) {
+      this.pinchReleaseSince = 0;
+      label = '握拳 · 聚合成树';
+      this._debounceMode('TREE', now);
+    } else if (pinchRatio < 0.36) {
       this.pinchReleaseSince = 0;
       const started = !this.isPinching;
       this.isPinching = true;
@@ -391,9 +401,7 @@ export class HandController {
         if (pinchRatio > 0.56) {
           if (!this.pinchReleaseSince) this.pinchReleaseSince = now;
           else if (now - this.pinchReleaseSince >= 180) {
-            this.isPinching = false;
-            this.pinchReleaseSince = 0;
-            this.onPinchRelease();
+            this._releasePinch();
           }
         } else {
           this.pinchReleaseSince = 0;
@@ -408,7 +416,7 @@ export class HandController {
       } else if (openScore > 1.72) {
         label = '张掌 · 星云散开';
         this._debounceMode('SCATTER', now);
-      } else if (openScore < 1.18) {
+      } else if (extendedFingers === 0 && openScore < 1.18) {
         label = '握拳 · 聚合成树';
         this._debounceMode('TREE', now);
       } else {
@@ -441,6 +449,12 @@ export class HandController {
     return gesture.step ? `烟花手势 · 请比 ${FIREWORKS_GESTURES[gesture.step]}` : '';
   }
 
+  _releasePinch() {
+    this.isPinching = false;
+    this.pinchReleaseSince = 0;
+    this.onPinchRelease();
+  }
+
   _debounceMode(targetMode, now) {
     if (this.pendingMode !== targetMode) {
       this.pendingMode = targetMode;
@@ -448,6 +462,8 @@ export class HandController {
       return;
     }
     if (now - this.pendingSince >= 220) {
+      // 等握拳稳定后再松开照片，短暂蜷指不会打断捏合。
+      if (targetMode === 'TREE' && this.isPinching) this._releasePinch();
       this.onModeCommand(targetMode);
       this.pendingSince = now + 900; // 避免重复触发
     }
