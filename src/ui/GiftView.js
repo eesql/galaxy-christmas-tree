@@ -1,3 +1,5 @@
+import { THEMES, THEME_ORDER } from '../config/themes.js';
+import { enterFullscreen, exitFullscreen, getFullscreenElement, isFullscreenSupported } from './MobileLandscape.js';
 import { winterSky } from './winterSky.js';
 import { wait } from '../story/StoryDirector.js';
 
@@ -32,6 +34,38 @@ export class GiftView {
     this.root.hidden = false;
     this.stage('cover');
     new ResizeObserver(() => winterSky(this.cover.querySelector('canvas'))).observe(this.cover);
+  }
+
+  setupDisplay(onThemeChange) {
+    const select = this.root.querySelector('.gift-theme select');
+    for (const id of THEME_ORDER) select.add(new Option(THEMES[id].name, id));
+    const applyTheme = id => {
+      const theme = THEMES[id];
+      this.root.dataset.theme = id;
+      this.root.style.setProperty('--gift-swatch', theme.swatch);
+      this.root.style.setProperty('--gift-accent', theme.accent);
+      this.root.style.setProperty('--gift-text', theme.textColor);
+      select.title = '切换主题 · ' + theme.name;
+    };
+    select.value = this.gift.themeId;
+    applyTheme(select.value);
+    select.onchange = () => {
+      applyTheme(select.value);
+      onThemeChange(select.value);
+    };
+
+    const button = this.buttons.fullscreen;
+    const sync = () => {
+      const active = Boolean(getFullscreenElement());
+      button.hidden = !active && !isFullscreenSupported();
+      button.title = active ? '退出全屏' : '进入全屏';
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-pressed', String(active));
+    };
+    button.onclick = () => getFullscreenElement() ? exitFullscreen() : enterFullscreen();
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    sync();
   }
 
   stage(name) {

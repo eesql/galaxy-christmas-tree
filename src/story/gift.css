@@ -7,7 +7,7 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale, #cam-hud, #
   z-index: 5;
   pointer-events: none;
   text-align: center;
-  color: #fff0d3;
+  color: var(--gift-text, #fff0d3);
   font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
 }
 #gift button { cursor: pointer; pointer-events: auto; font: inherit; }
@@ -33,7 +33,7 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale, #cam-hud, #
   font-style: normal;
   font-size: clamp(16px, 2.5vh, 22px);
   letter-spacing: .28em;
-  color: #ffdfae;
+  color: var(--gift-accent, #ffdfae);
 }
 .gift-card address::before, .gift-card address::after { content: '✧'; margin: 0 1em; font-size: .8em; }
 .gift-card h1, .gift-signature {
@@ -59,14 +59,15 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale, #cam-hud, #
 }
 .gift-card button span { margin-left: 10px; }
 .gift-card button:hover { transform: translateY(-3px); }
-.gift-actions {
+.gift-display, .gift-actions {
   position: absolute;
   top: max(20px, env(safe-area-inset-top));
-  right: max(18px, env(safe-area-inset-right));
   display: flex;
   gap: 9px;
 }
-.gift-actions button {
+.gift-actions { right: max(18px, env(safe-area-inset-right)); }
+.gift-display { left: max(18px, env(safe-area-inset-left)); }
+.gift-display button, .gift-theme, .gift-actions button {
   color: #ffedca;
   background: #130f19a6;
   border: 1px solid #ffe2b352;
@@ -75,7 +76,38 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale, #cam-hud, #
   padding: 0 17px;
   letter-spacing: .07em;
 }
-.gift-actions button:hover { background: #563149bc; }
+#gift .gift-display button, .gift-theme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--gift-text);
+}
+#gift .gift-display button { width: 42px; padding: 0; }
+.gift-display [aria-pressed="true"] path:first-child,
+.gift-display [aria-pressed="false"] path:last-child { display: none; }
+.gift-theme { position: relative; padding: 0 13px; pointer-events: auto; }
+.gift-theme select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+  font-size: 16px;
+}
+.gift-theme:focus-within { outline: 2px solid var(--gift-accent); outline-offset: 3px; }
+.gift-swatch {
+  background: var(--gift-swatch);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: 0 0 9px var(--gift-accent);
+}
+.gift-actions button:hover, .gift-display :is(button, label):hover { background: #352739ed; }
+#gift[data-theme="auroraIce"] .gift-cover { background: radial-gradient(ellipse at 50% 75%, #416b97, #142b4a 53%, #070c20); }
+#gift[data-theme="classicEmerald"] .gift-cover { background: radial-gradient(ellipse at 50% 75%, #5c6140, #11312b 53%, #060f18); }
+#gift[data-theme="violetNebula"] .gift-cover { background: radial-gradient(ellipse at 50% 75%, #744789, #2d1b4e 53%, #100b26); }
 .gift-signature { position: absolute; bottom: 6%; width: 100%; font-size: min(9vw, 6vh); }
 #gift[data-stage="cover"] .gift-actions,
 #gift:not([data-stage="explore"]) :is(.gift-signature, [name="gestures"], [name="photos"], [name="replay"]),
@@ -91,7 +123,7 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale, #cam-hud, #
   letter-spacing: .06em;
   text-shadow: 0 1px 5px #000, 0 1px 10px #000;
 }
-.gift-message strong { font-weight: 400; color: #ffda9a; letter-spacing: .2em; }
+.gift-message strong { font-weight: 400; color: var(--gift-accent); letter-spacing: .2em; }
 .gift-message p { margin: .5em auto 0; white-space: pre-line; text-wrap: balance; line-height: 1.8; }
 #gift:is([data-stage="letter"], [data-stage="dedication"], [data-stage="fireworks"]) .gift-message {
   top: 0;
@@ -115,7 +147,7 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale, #cam-hud, #
   .gift-card button { padding: 10px 25px; }
   .gift-message { padding: 6px 2vw; bottom: 1%; font-size: 15px; }
   .gift-message p { margin: 0; }
-  .gift-actions { top: 6px; }
+  .gift-display, .gift-actions { top: max(6px, env(safe-area-inset-top)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .gift-card img { animation: drift 5s ease-in-out infinite alternate; }
@@ -139,4 +171,21 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale, #cam-hud, #
 @media (max-width: 380px) {
   .gift-actions { right: 8px; max-width: calc(100% - 16px); font-size: 13px; gap: 4px; }
   .gift-actions button { padding: 0 7px; }
+}
+
+@media (max-width: 600px) {
+  .gift-display { left: max(8px, env(safe-area-inset-left)); gap: 5px; font-size: 14px; }
+  #gift .gift-theme { gap: 6px; padding: 0 10px; }
+  .gift-actions { right: max(8px, env(safe-area-inset-right)); }
+  #gift[data-stage="explore"] .gift-actions {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: end;
+    gap: 5px;
+  }
+  .gift-actions button { padding: 0 10px; }
+}
+@media (max-width: 360px) {
+  #gift .gift-theme { gap: 4px; padding: 0 8px; }
+  .gift-actions button { padding: 0 6px; }
 }
