@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHRISTMAS_TRACKS } from '../src/config/tracks.js';
-import { SoundEngine } from '../src/audio/SoundEngine.js';
+import { SoundEngine, musicSource } from '../src/audio/SoundEngine.js';
 import { PhotoFireworks, sampleFireworkImage } from '../src/scene/PhotoFireworks.js';
 import { BlessingFinale } from '../src/ui/BlessingFinale.js';
 
@@ -549,4 +549,102 @@ test('iOS unlock configures playback audioSession, resumes interrupted state, an
   assert.equal(htmlPlays[0].playsInline, true);
   assert.match(htmlPlays[0].src, /^data:audio\/wav;base64,/);
   assert.equal(engineB.isPlaying, true);
+});
+
+test('未指定歌曲或加载失败时保留合成音乐', () => {
+  assert.equal(musicSource(null, false), 'synth');
+  assert.equal(musicSource({ src: 'song.mp3' }, true), 'synth');
+  assert.equal(musicSource({ src: 'song.mp3' }, false), 'file');
+});
+
+function giftAudio(t, play) {
+  const log = { instances: [], oscillators: [], filters: [], buffersStarted: 0, resumes: 0, suspends: 0 };
+  globalThis.AudioContext = createFakeAudioContextClass(log);
+  const files = [];
+  globalThis.Audio = class {
+    constructor(src) {
+      this.src = src;
+      this.paused = true;
+      files.push(this);
+    }
+    play() {
+      this.paused = false;
+      return play?.(this) ?? Promise.resolve();
+    }
+    pause() { this.paused = true; }
+  };
+  const engine = new SoundEngine({
+    deferStart: true,
+    music: { src: './audio/song.mp3', volume: 0.55, loop: true },
+  });
+  t.after(() => {
+    engine.dispose();
+    delete globalThis.AudioContext;
+    delete globalThis.Audio;
+  });
+  return { engine, files, log };
+}
+
+test('礼物点击当帧播放同一首音频，支持静音、切后台、重播和烟花音效', async (t) => {
+  const { engine, files, log } = giftAudio(t);
+  await engine.unlock();
+  assert.equal(files.length, 0);
+  const start = engine.restartMusic();
+  const [file] = files;
+  assert.equal(file.paused, false);
+  await start;
+  assert.equal(file.src, './audio/song.mp3');
+  assert.equal(file.loop, true);
+  assert.equal(file.volume, 0.55);
+  assert.equal(log.oscillators.length, 0);
+  assert.equal(engine.isPlaying, true);
+  engine.playSfx('firework');
+  assert.ok(log.oscillators.length);
+  file.currentTime = 10;
+  await engine.setPageHidden(true);
+  assert.equal(file.paused, true);
+  await engine.setPageHidden(false);
+  assert.equal(file.paused, false);
+  assert.equal(file.currentTime, 10);
+  await engine.toggle();
+  assert.equal(file.paused, true);
+  await engine.restartMusic();
+  assert.equal(file.currentTime, 0);
+  assert.equal(file.paused, true);
+  await engine.toggle();
+  assert.equal(file.paused, false);
+  file.currentTime = 7;
+  await engine.restartMusic();
+  assert.equal(file.currentTime, 0);
+  assert.equal(files.length, 1);
+  assert.equal(engine.musicTimer, 0);
+  engine.dispose();
+  assert.equal(file.paused, true);
+});
+
+test('浏览器阻止播放后等待手动开启，不抢播合成音', async (t) => {
+  let first = true;
+  const { engine, files, log } = giftAudio(t, file => {
+    if (first) {
+      first = false;
+      file.pause();
+      return Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+    }
+  });
+  await engine.restartMusic();
+  assert.equal(engine.isPendingUnlock, true);
+  assert.equal(log.oscillators.length, 0);
+  assert.equal(await engine.toggle(), true);
+  assert.equal(files.length, 1);
+});
+
+test('音频解码失败后只启动一个合成音乐定时器', async (t) => {
+  const { engine, files, log } = giftAudio(t, () => Promise.reject(new DOMException('missing', 'NotSupportedError')));
+  await engine.restartMusic();
+  assert.equal(engine.isPlaying, true);
+  assert.equal(files[0].paused, true);
+  assert.equal(log.oscillators.length, 7);
+  const first = engine.musicTimer;
+  await engine.unlock();
+  assert.equal(engine.musicTimer, first);
 });
