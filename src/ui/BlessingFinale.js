@@ -248,6 +248,8 @@ export class BlessingFinale {
   }
 
   cancel() {
+    this.clearVisibility?.();
+    this.clearVisibility = null;
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.canvas.hidden = true;
@@ -290,7 +292,14 @@ export class BlessingFinale {
     let labels, previous, theme, letterSpark;
     let elapsed = 0;
     let textChimed = false;
+    const resetTime = () => { previous = undefined; };
+    document.addEventListener?.('visibilitychange', resetTime);
+    this.clearVisibility = () => document.removeEventListener?.('visibilitychange', resetTime);
     const render = (now) => {
+      if (document.hidden) {
+        this.frame = requestAnimationFrame(render);
+        return;
+      }
       if (previous !== undefined) elapsed += Math.min(0.12, (now - previous) / 1000);
       previous = now;
       if (elapsed >= textStart + TEXT_SECONDS) {

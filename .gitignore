@@ -6,3 +6,10 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+
+# Local-only gift media and the explicit personal build
+/gift-media/photos/*
+!/gift-media/photos/.gitkeep
+/gift-media/music/*
+!/gift-media/music/.gitkeep
+/dist-gift/

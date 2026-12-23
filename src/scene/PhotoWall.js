@@ -157,7 +157,7 @@ export class PhotoWall {
     return frameTex;
   }
 
-  addPhoto({ id, dataUrl }) {
+  addPhoto({ id, dataUrl, onLoad, onError }) {
     if (this.items.some((it) => it.id === id)) return;
 
     const cardGroup = new THREE.Group();
@@ -190,7 +190,12 @@ export class PhotoWall {
         tex.image = img;
       }
       tex.needsUpdate = true;
+      img.onload = img.onerror = null;
+      const item = this.items.find(entry => entry.id === id);
+      if (item) item.pendingImage = null;
+      onLoad?.();
     };
+    img.onerror = onError ?? null;
     img.src = dataUrl;
 
     const photoMat = new THREE.MeshBasicMaterial({
@@ -237,6 +242,7 @@ export class PhotoWall {
     this.items.push({
       id,
       dataUrl,
+      pendingImage: img,
       cardW: 1.10,
       cardH: 1.10,
       cardGroup,
@@ -283,6 +289,7 @@ export class PhotoWall {
   }
 
   _disposeItem(item) {
+    if (item.pendingImage) item.pendingImage.onload = item.pendingImage.onerror = null;
     this.group.remove(item.cardGroup);
     item.tex.dispose();
     item.photoMat.dispose();

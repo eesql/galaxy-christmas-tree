@@ -10,6 +10,7 @@ const FIREWORK_SAMPLE_FILES = {
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+export const musicSource = (music, failed) => music?.src && !failed ? 'file' : 'synth';
 const IOS_SILENT_WAV =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA';
 
@@ -27,6 +28,9 @@ export class SoundEngine {
     this.onChange = options.onChange || (() => {});
     this.enabled = true;
     this.readyToPlay = !options.deferStart;
+    this.music = options.music;
+    this.musicFile = null;
+    this.fileFailed = false;
     this.currentTrackIdx = 0;
     this.noteStep = 0;
     this.musicTimer = 0;
@@ -59,7 +63,7 @@ export class SoundEngine {
       this.ctx &&
       this.ctx.state === 'running' &&
       !this.suspendedByPage &&
-      this.musicTimer
+      (this.musicTimer || (this.musicFile && (!this.musicFile.paused || this.musicFile.ended)))
     );
   }
 
@@ -134,7 +138,7 @@ export class SoundEngine {
       this.ctx = ctx;
 
       ctx.addEventListener?.('statechange', () => {
-        if (this.enabled && this.readyToPlay && ctx.state === 'running' && !this.suspendedByPage && !this.musicTimer) {
+        if (this.enabled && this.readyToPlay && ctx.state === 'running' && !this.suspendedByPage && !this.musicTimer && !this.musicFile) {
           this.startMusicPlayback();
         } else {
           this._emitChange();
@@ -352,9 +356,60 @@ export class SoundEngine {
     src.stop(now + duration + 0.01);
   }
 
-  startMusicPlayback() {
+  // 必须在点击调用栈内发起 play，不能等 AudioContext.resume 完成再播。
+  async _playFile() {
+    if (!this.musicFile) {
+      const file = this.musicFile = new Audio(this.music.src);
+      file.loop = this.music.loop ?? true;
+      file.volume = clamp(this.music.volume ?? 0.55, 0, 1);
+      file.onerror = () => this._fallbackToSynth(file);
+      file.onended = () => this._emitChange();
+      this.ctx.createMediaElementSource?.(file).connect(this.musicGain);
+    }
+    const file = this.musicFile;
+    if (!file.paused || file.ended) return;
+    try {
+      await file.play();
+      this._scheduleFireworkPreload();
+    } catch (error) {
+      // 用户手势不足或主动 pause 不代表文件损坏。
+      if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') {
+        this._fallbackToSynth(file);
+      }
+    }
+    this._emitChange();
+  }
+
+  _fallbackToSynth(file) {
+    if (file !== this.musicFile) return;
+    file.pause();
+    this.musicFile = null;
+    this.fileFailed = true;
+    this.startMusicPlayback();
+  }
+
+  restartMusic() {
+    this.readyToPlay = true;
     this.stopMusicPlayback();
-    if (!this.enabled || !this.readyToPlay || this.suspendedByPage || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.musicFile) {
+      this.musicFile.currentTime = 0;
+    } else if (this.ctx && this.noteStep) {
+      // 清除前一轮合成音乐尚未结束的长音，保留独立的烟花音效通道。
+      this.musicGain.disconnect?.();
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = 0.9;
+      this.musicGain.connect(this.masterGain);
+    }
+    this.noteStep = 0;
+    return this.unlock({ fromGesture: true });
+  }
+
+  startMusicPlayback() {
+    if (!this.enabled || !this.readyToPlay || this.suspendedByPage || !this.ctx || this.musicTimer) return;
+    if (musicSource(this.music, this.fileFailed) === 'file' && typeof Audio === 'function') {
+      return this._playFile();
+    }
+    if (this.ctx.state !== 'running') return;
 
     const track = this.currentTrack;
     const tick = () => {
@@ -381,6 +436,7 @@ export class SoundEngine {
   }
 
   stopMusicPlayback() {
+    this.musicFile?.pause();
     if (this.musicTimer) {
       globalThis.clearInterval(this.musicTimer);
       this.musicTimer = 0;
@@ -529,6 +585,7 @@ export class SoundEngine {
     if (isIOS && fromGesture && ctx && ctx.state !== 'running') {
       this._primeIOSAudio(ctx);
     }
+    const filePlay = this.startMusicPlayback();
     if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && typeof ctx.resume === 'function') {
       try {
         await ctx.resume();
@@ -536,8 +593,9 @@ export class SoundEngine {
         // 浏览器尚未解锁手势时等待下次交互
       }
     }
+    if (filePlay) await filePlay;
     if (!this.enabled || this.suspendedByPage) return false;
-    if (this.readyToPlay && ctx?.state === 'running' && !this.musicTimer) {
+    if (this.readyToPlay && ctx?.state === 'running' && !this.musicTimer && !this.musicFile) {
       this.startMusicPlayback();
     }
     this._emitChange();
@@ -548,6 +606,7 @@ export class SoundEngine {
     this.currentTrackIdx = (this.currentTrackIdx + 1) % CHRISTMAS_TRACKS.length;
     this.noteStep = 0;
     this.enabled = true;
+    if (this.masterGain) this.masterGain.gain.value = 0.85;
     this.readyToPlay = true;
     this.stopMusicPlayback();
     await this.unlock({ fromGesture: true });
@@ -561,12 +620,14 @@ export class SoundEngine {
   async toggle() {
     if (this.isPlaying) {
       this.enabled = false;
+      this.masterGain.gain.value = 0;
       this.stopMusicPlayback();
       this._emitChange();
       return false;
     }
 
     this.enabled = true;
+    if (this.masterGain) this.masterGain.gain.value = 0.85;
     this.readyToPlay = true;
     await this.unlock({ fromGesture: true });
     return this.isPlaying;
@@ -594,7 +655,7 @@ export class SoundEngine {
         } catch {}
       }
       if (this.readyToPlay && this.ctx?.state === 'running') {
-        this.startMusicPlayback();
+        await this.startMusicPlayback();
       }
     }
     this._emitChange();
@@ -602,6 +663,10 @@ export class SoundEngine {
 
   dispose() {
     this.stopMusicPlayback();
+    if (this.musicFile) {
+      this.musicFile.onerror = this.musicFile.onended = null;
+      this.musicFile = null;
+    }
     this._iosHtmlAudio = null;
     globalThis.clearTimeout(this._preloadTimer);
     this._preloadTimer = 0;

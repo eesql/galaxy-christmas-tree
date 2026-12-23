@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:gift": "vite build --mode gift --outDir dist-gift",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs"
   },

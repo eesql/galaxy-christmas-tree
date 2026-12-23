@@ -80,6 +80,8 @@ void main() {
 export class Experience {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
+    this.paused = options.paused ?? false;
+    this.keepTreeAfterShow = options.keepTreeAfterShow;
     this.onStatus = options.onStatus || (() => {});
     this.onError = options.onError || (() => {});
     this.onSpark = options.onSpark || (() => {});
@@ -217,7 +219,7 @@ export class Experience {
     this.shootingStars = [1.5, 4, 6.5].map((delay) => new ShootingStar(delay));
     this.photoWall = new PhotoWall(this.renderer);
     this.photoFireworks = new PhotoFireworks((playing, failed, completion) => {
-      if (completion) {
+      if (completion && !this.keepTreeAfterShow) {
         // 照片烟花期间树体已隐藏，结束时直接展示散开的粒子。
         if (completion.hadPhotos) this.scatterFactor = 1;
         this.setMode('SCATTER');
@@ -380,8 +382,7 @@ export class Experience {
     this.countdownReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  startPhotoFireworks() {
-    const photos = this.photoWall.items.map((item) => item.dataUrl).filter(Boolean);
+  startPhotoFireworks(photos = this.photoWall.items.map((item) => item.dataUrl).filter(Boolean)) {
     this.setMode('TREE');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.fireworkCountdown = this.photoFireworks.start(photos, reducedMotion, this.mobile);
@@ -411,7 +412,10 @@ export class Experience {
     if (countdown >= 0 && this.countdownReducedMotion) {
       countdown = Math.min(3, Math.floor(countdown) + 0.75);
     }
-    const ornamentScatter = Math.max(this.scatterFactor, clamp(countdown / 0.65, 0, 1) * (1 - restore));
+    const ornamentScatter = Math.max(
+      this.scatterFactor, this.treeParticles.uniforms.uShape.value,
+      clamp(countdown / 0.65, 0, 1) * (1 - restore)
+    );
     this.treeParticles.update(dt, this.elapsed, pixelScale, this.scatterFactor, this.introProgress, countdown, restore);
     this.ribbonMesh.update(this.elapsed, ornamentScatter, this.lerpState.ribbonColor, this.introProgress);
   }
@@ -499,6 +503,12 @@ export class Experience {
     this.targetPitch = 0.36;
     this.targetDistance = this._defaultDistance();
     this.setMode('TREE');
+  }
+
+  finishIntro() {
+    this.introProgress = 1;
+    this.introCompleted = true;
+    this.introUiRevealed = true;
   }
 
   replayIntro() {
@@ -1004,6 +1014,7 @@ export class Experience {
     const tick = (now) => {
       if (!this.active) return;
       this.rafId = requestAnimationFrame(tick);
+      if (this.paused || document.hidden) return;
 
       const dt = this.lastTs ? Math.min((now - this.lastTs) / 1000, 0.08) : 0.016;
       this.lastTs = now;

@@ -187,7 +187,7 @@
       </div>
       <label class="blessing-field">
         <span>称呼 / 抬头</span>
-        <input id="input-blessing-to" class="blessing-input" type="text" maxlength="40" placeholder="例如：TO: 亲爱的你" />
+        <input id="input-blessing-to" class="blessing-input" type="text" maxlength="40" placeholder="例如：TO: 亲爱的小朋友" />
       </label>
       <label class="blessing-field">
         <span>祝福正文（每行一句）</span>
@@ -215,6 +215,28 @@
   <div class="brand-mark" aria-hidden="true">✧ Galaxy Christmas Tree ✧</div>
 
   <canvas id="blessing-finale" class="blessing-finale" role="img" hidden></canvas>
+
+  <section id="gift" hidden aria-label="星河圣诞礼物">
+    <div class="gift-cover">
+      <canvas class="gift-sky" aria-hidden="true"></canvas>
+      <div class="gift-card">
+        <address></address>
+        <h1></h1>
+        <img src="/src/ui/envelope.svg" alt="" loading="lazy" />
+        <button name="open">拆开礼物 <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+    <div class="gift-signature"></div>
+    <img class="gift-still" alt="" />
+    <div class="gift-message" aria-live="polite" hidden><strong></strong><p></p></div>
+    <div class="gift-actions">
+      <button name="music">开启音乐</button>
+      <button name="skip">跳过</button>
+      <button name="gestures" aria-pressed="false" aria-controls="cam-hud" title="开启或关闭摄像头手势">手势</button>
+      <button name="photos" hidden>浏览照片</button>
+      <button name="replay">重新观看</button>
+    </div>
+  </section>
 
   <div id="webgl-error" class="error-overlay hidden">
     <strong id="webgl-error-title">无法启动 3D 星河场景</strong>
