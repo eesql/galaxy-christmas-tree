@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { StoryDirector, wait } from '../src/story/StoryDirector.js';
+import { StoryDirector, wait, ending } from '../src/story/StoryDirector.js';
 
 test('skip prevents a late completion callback from starting the next scene', async () => {
   const director = new StoryDirector(() => {});
@@ -99,4 +99,10 @@ test('wait cancels the pending frame, detaches listeners and rejects a pre-abort
   hide(true);
   hide(false);
   assert.equal(frames.size, 0);
+});
+
+test('the ending shows the blessing once, including the no-photo countdown fallback', () => {
+  assert.deepEqual(ending(0), ['countdownText']);
+  assert.deepEqual(ending(1), ['photoShow', 'text']);
+  assert.deepEqual(ending(6), ['photoShow', 'text']);
 });

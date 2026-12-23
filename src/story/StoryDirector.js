@@ -70,3 +70,8 @@ export function wait(ms, signal) {
     onVisibility();
   });
 }
+
+// 无照片的倒计时分支已包含文字祝福。
+export function ending(count) {
+  return count ? ['photoShow', 'text'] : ['countdownText'];
+}
