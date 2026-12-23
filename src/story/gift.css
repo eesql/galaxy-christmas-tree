@@ -1,0 +1,124 @@
+body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale) { display: none !important; }
+.gift-mode #webgl-error-text { white-space: pre-line; }
+#gift [hidden] { display: none !important; }
+#gift {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  text-align: center;
+  color: #fff0d3;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+}
+#gift button { cursor: pointer; pointer-events: auto; font: inherit; }
+#gift button:focus-visible { outline: 2px solid #fff1bd; outline-offset: 4px; }
+.gift-cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 75%, #834556 0, #402238 30%, #20142b 59%, #090e23 90%);
+  pointer-events: auto;
+}
+.gift-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gift-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding-bottom: 4vh;
+}
+.gift-card address {
+  font-style: normal;
+  font-size: clamp(16px, 2.5vh, 22px);
+  letter-spacing: .28em;
+  color: #ffdfae;
+}
+.gift-card address::before, .gift-card address::after { content: '✧'; margin: 0 1em; font-size: .8em; }
+.gift-card h1, .gift-signature {
+  font: italic 400 min(11.6vw, 11vh, 112px)/1.2 'Baskerville', 'Palatino Linotype', Georgia, serif;
+  letter-spacing: -.035em;
+  text-shadow: 0 0 32px #fc936999, 0 2px 3px #32162d;
+}
+.gift-card h1 { margin: 2vh 0 0; }
+.gift-card img {
+  width: min(84vw, 62vh, 510px);
+  margin: 2vh 0 3.8vh;
+  filter: drop-shadow(0 20px 20px #210d23a6);
+}
+.gift-card button {
+  border-radius: 50px;
+  border: 1px solid #fff5cc;
+  padding: 15px 35px;
+  letter-spacing: .2em;
+  background: linear-gradient(160deg,#fff2cc,#edba78);
+  box-shadow: 0 0 0 4px #1a0b1c88, 0 0 0 5px #ffd89a88, 0 6px 40px #ffa14447;
+  color: #521b25;
+  transition: transform .25s;
+}
+.gift-card button span { margin-left: 10px; }
+.gift-card button:hover { transform: translateY(-3px); }
+.gift-actions {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  display: flex;
+  gap: 9px;
+}
+.gift-actions button {
+  color: #ffedca;
+  background: #130f19a6;
+  border: 1px solid #ffe2b352;
+  border-radius: 24px;
+  min-height: 42px;
+  padding: 0 17px;
+  letter-spacing: .07em;
+}
+.gift-actions button:hover { background: #563149bc; }
+.gift-signature { position: absolute; bottom: 6%; width: 100%; font-size: min(9vw, 6vh); }
+#gift[data-stage="cover"] .gift-actions,
+#gift:not([data-stage="explore"]) :is(.gift-signature, [name="photos"], [name="replay"]),
+#gift[data-stage="explore"] [name="skip"],
+#gift:not([data-stage="stills"]) .gift-still { display: none; }
+.gift-message {
+  position: absolute;
+  bottom: max(7%, env(safe-area-inset-bottom));
+  width: 100%;
+  padding: 20px 4vw;
+  background: radial-gradient(ellipse, #070411ee, #08040d88 43%, transparent 70%);
+  font-size: clamp(16px, 2.7vh, 24px);
+  letter-spacing: .06em;
+  text-shadow: 0 1px 5px #000, 0 1px 10px #000;
+}
+.gift-message strong { font-weight: 400; color: #ffda9a; letter-spacing: .2em; }
+.gift-message p { margin: .5em auto 0; white-space: pre-line; text-wrap: balance; line-height: 1.8; }
+#gift:is([data-stage="letter"], [data-stage="fireworks"]) .gift-message {
+  top: 0;
+  bottom: 0;
+  background: radial-gradient(ellipse, #08030bee, #15081288 46%, transparent 77%);
+  display: grid;
+  align-content: center;
+}
+.gift-still { position: absolute; left: 50%; top: 44%; transform: translate(-50%,-50%); max-width: 85%; max-height: 52%; }
+@media (min-width: 1000px) {
+  #gift[data-stage="letter"] .gift-message { width: 42%; left: 2%; }
+}
+@media (max-width: 550px) {
+  .gift-message { font-size: clamp(15px, 4.55vw, 20px); }
+  .gift-actions { font-size: 14px; gap: 6px; }
+  .gift-actions button { padding: 0 12px; }
+  .gift-card img { margin: 5vh 0 6vh; }
+}
+@media (max-height: 520px) {
+  .gift-card img { width: 48vh; margin: 1vh 0 3vh; }
+  .gift-card button { padding: 10px 25px; }
+  .gift-message { padding: 6px 2vw; bottom: 1%; font-size: 15px; }
+  .gift-message p { margin: 0; }
+  .gift-actions { top: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gift-card img { animation: drift 5s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translateY(-8px) rotate(2deg); } }
+}
+.gift-message p span { display: block; }

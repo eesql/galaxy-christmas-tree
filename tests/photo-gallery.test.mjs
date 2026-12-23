@@ -78,6 +78,16 @@ test('a completed fireworks show scatters the scene while a cancelled or failed 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(experience.mode, 'TREE');
   assert.deepEqual(events.at(-1), [false, true]);
+
+  // 礼物模式接下来还有文字祝福，保留树形和聚合进度。
+  experience.keepTreeAfterShow = true;
+  experience.scatterFactor = 0;
+  show.start(['valid']);
+  await new Promise(resolve => setImmediate(resolve));
+  show.update(5, true, 390, 844);
+  assert.equal(show.playing, false);
+  assert.equal(experience.mode, 'TREE');
+  assert.equal(experience.scatterFactor, 0);
 });
 
 test('the star masks photos behind its body and keeps photos in front selectable', () => {

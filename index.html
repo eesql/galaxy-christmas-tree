@@ -216,6 +216,27 @@
 
   <canvas id="blessing-finale" class="blessing-finale" role="img" hidden></canvas>
 
+  <section id="gift" hidden aria-label="星河圣诞礼物">
+    <div class="gift-cover">
+      <canvas class="gift-sky" aria-hidden="true"></canvas>
+      <div class="gift-card">
+        <address></address>
+        <h1></h1>
+        <img src="/src/ui/envelope.svg" alt="" loading="lazy" />
+        <button name="open">拆开礼物 <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+    <div class="gift-signature"></div>
+    <img class="gift-still" alt="" />
+    <div class="gift-message" aria-live="polite" hidden><strong></strong><p></p></div>
+    <div class="gift-actions">
+      <button name="music">开启音乐</button>
+      <button name="skip">跳过</button>
+      <button name="photos" hidden>浏览照片</button>
+      <button name="replay">重新观看</button>
+    </div>
+  </section>
+
   <div id="webgl-error" class="error-overlay hidden">
     <strong id="webgl-error-title">无法启动 3D 星河场景</strong>
     <p id="webgl-error-text">请使用支持 WebGL2 的最新版 Chrome、Edge、Safari 或 Firefox，并开启硬件加速。</p>

@@ -1,4 +1,5 @@
 import './style.css';
+import { modeOf, gift, prepareGift } from './config/gift.js';
 import { Experience } from './scene/Experience.js';
 import { HandController } from './interaction/HandController.js';
 import { Controls } from './ui/Controls.js';
@@ -13,10 +14,18 @@ const errorTitle = document.getElementById('webgl-error-title');
 const errorText = document.getElementById('webgl-error-text');
 const sharedId = new URL(location.href).searchParams.get('s');
 let sharedTree;
+const isGift = modeOf(location.search) === 'gift';
 
 function showFatalError(msg) {
   errorText.textContent = msg;
   errorOverlay.classList.remove('hidden');
+  if (isGift) {
+    document.querySelector('#gift').hidden = true;
+    errorTitle.textContent = gift.greeting;
+    const { to, lines, sender } = gift.blessing;
+    errorText.textContent = [to, ...lines, sender, '', msg].join('\n');
+    return;
+  }
   if (sharedId === null) return;
 
   const fallback = document.getElementById('share-fallback');
@@ -49,6 +58,11 @@ function showFatalError(msg) {
 }
 
 async function start() {
+  if (isGift) {
+    document.body.className = 'gift-mode';
+    const { startGift } = await import('./story/startGift.js');
+    return startGift(canvas, prepareGift(gift), showFatalError);
+  }
   const sound = new SoundEngine({ deferStart: true });
   const tryUnlockAudio = (e) => {
     if (e.target?.closest?.('#btn-sound, #btn-music-next')) return;
