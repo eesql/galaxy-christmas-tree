@@ -5,6 +5,26 @@
 - **在线体验（GitHub Pages）**：https://zwxll.github.io/galaxy-christmas-tree/
 - **抖音教程与作者主页**：抖音号 **`Vvxxx1223`**（抖音主页有详细使用教程视频）
 
+## 专属礼物模式
+
+运行 `npm install` 和 `npm run dev`，打开 [礼物预览](http://127.0.0.1:5173/?gift=1)。如果终端显示其他端口，在该地址后追加 `?gift=1`。点击「拆开礼物」后，六张示例图卡依次出现，星河随后聚成心形和姓名，最后播放照片烟花和祝福。点击「跳过」或按 Esc 可进入自由观看，再选「浏览照片」或「重新观看」。
+
+在 [src/config/gift.js](src/config/gift.js) 中替换以下内容。
+
+| 配置 | 用途 |
+|---|---|
+| `greeting`、`themeId` | 封面标题和粒子主题，默认粉金星河 |
+| `name`、`shapes` | 粒子姓名建议用短昵称。设为 `false` 时以普通字幕显示姓名。系统开启减少动态效果时也使用字幕 |
+| `blessing.to`、`lines`、`sender`、`fireworkText` | 封面称呼、逐行来信、发送人和烟花祝福。更换昵称时同步修改称呼 |
+| `memories` | 按数组顺序播放，最多 25 张。每项包含唯一的 `id`、相对路径 `src`、`date`、一句 `caption` 和毫秒数 `duration`。默认每张 5 秒，前三张有效图用于烟花 |
+| `music` | 默认使用内置合成音乐。可设为 `{ src: 'audio/gift.mp3', volume: 0.55, loop: true }`，播放失败时可回退内置音乐 |
+
+图片放在 `public/memories/`，建议使用主体居中的正方形 WebP，圆形画廊会裁掉四角。授权音频放在 `public/audio/`。配置路径省略 `public/` 和开头的斜杠，方便部署在子目录。
+
+**隐私提示**  礼物是静态页面，`?gift=1` 不提供访问控制。公开部署后，任何能访问站点的人都可能读取打包的文案和素材。请勿将私人照片、录音提交至公开仓库。普通入口仍为编辑器，带 `s` 参数的分享链接优先读取原分享内容。礼物模式不会把这些静态配置写入 Supabase。
+
+原作来自 [zwxll/galaxy-christmas-tree](https://github.com/zwxll/galaxy-christmas-tree)，作者抖音号 `Vvxxx1223`。请遵守下方署名和使用要求。
+
 ## 效果预览
 
 | 星河圣诞树与绚丽烟花 | 定制粒子文字烟花祝福 |
