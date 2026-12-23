@@ -412,7 +412,10 @@ export class Experience {
     if (countdown >= 0 && this.countdownReducedMotion) {
       countdown = Math.min(3, Math.floor(countdown) + 0.75);
     }
-    const ornamentScatter = Math.max(this.scatterFactor, clamp(countdown / 0.65, 0, 1) * (1 - restore));
+    const ornamentScatter = Math.max(
+      this.scatterFactor, this.treeParticles.uniforms.uShape.value,
+      clamp(countdown / 0.65, 0, 1) * (1 - restore)
+    );
     this.treeParticles.update(dt, this.elapsed, pixelScale, this.scatterFactor, this.introProgress, countdown, restore);
     this.ribbonMesh.update(this.elapsed, ornamentScatter, this.lerpState.ribbonColor, this.introProgress);
   }

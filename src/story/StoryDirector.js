@@ -29,7 +29,7 @@ export class StoryDirector {
 }
 
 // 只累计连续可见的帧。浏览器切回前台时先重建时间基准。
-export function wait(ms, signal) {
+export function wait(ms, signal, onFrame) {
   return new Promise((resolve, reject) => {
     let frame;
     let previous;
@@ -49,6 +49,7 @@ export function wait(ms, signal) {
     function tick(now) {
       if (previous !== undefined) elapsed += now - previous;
       previous = now;
+      onFrame?.(Math.min(ms, elapsed));
       if (elapsed >= ms) {
         cleanup();
         resolve();

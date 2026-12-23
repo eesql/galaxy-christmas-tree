@@ -93,7 +93,7 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale) { display: 
 }
 .gift-message strong { font-weight: 400; color: #ffda9a; letter-spacing: .2em; }
 .gift-message p { margin: .5em auto 0; white-space: pre-line; text-wrap: balance; line-height: 1.8; }
-#gift:is([data-stage="letter"], [data-stage="fireworks"]) .gift-message {
+#gift:is([data-stage="letter"], [data-stage="dedication"], [data-stage="fireworks"]) .gift-message {
   top: 0;
   bottom: 0;
   background: radial-gradient(ellipse, #08030bee, #15081288 46%, transparent 77%);

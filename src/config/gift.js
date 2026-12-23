@@ -11,6 +11,8 @@ export const asset = (path, base = import.meta.env?.BASE_URL ?? './') => base + 
 export const gift = {
   greeting: 'Merry Christmas',
   themeId: 'pinkGold',
+  name: '亲爱的你',
+  shapes: true,
   blessing: {
     to: '致亲爱的你',
     lines: [

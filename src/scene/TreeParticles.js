@@ -131,6 +131,12 @@ uniform vec3 u_pulseOrigin;
 uniform float u_pulseAge;
 uniform float u_pulseStrength;
 
+#ifdef GIFT_SHAPES
+attribute vec3 aHeart;
+attribute vec3 aName;
+uniform float uShape;
+uniform float uName;
+#endif
 attribute vec3 aScatterPos;
 attribute vec3 aColorSpec; // x: 主色调索引(0..4), y: 亮度增益, z: 辅助色混合权重
 attribute float aSize;
@@ -322,6 +328,23 @@ void main() {
   }
 
   vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+#ifdef GIFT_SHAPES
+  // 相机空间内变形，横竖屏都按当前投影等比缩放。保留远景星空和雪。
+  bool gather = kind != 4 && kind != 5 && kind != 12;
+  if (gather && uShape > 0.0) {
+    float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
+    float depth = 18.0;
+    float unit = depth / projectionMatrix[1][1];
+    float beat = 1.0 + 0.026 * sin(u_time * 4.2);
+    vec3 heart = aHeart * (min(0.60, 0.73 * aspect) * beat);
+    heart.xz = rot2(heart.xz, 0.26 * sin(u_time * 1.8));
+    vec3 name = aName * min(0.89, 0.83 * aspect);
+    vec3 target = mix(heart, name, uName);
+    float arc = sin(3.14159 * uName) + sin(3.14159 * uShape);
+    target += arc * vec3(cos(aPhase), sin(aPhase), sin(aPhase * 3.0)) * 0.15;
+    mvPos.xyz = mix(mvPos.xyz, target * unit - vec3(0.0, 0.0, depth), uShape);
+  }
+#endif
   vec4 clip = projectionMatrix * mvPos;
   gl_Position = clip;
 
@@ -382,6 +405,19 @@ void main() {
   v_phase = aPhase;
   v_speed = aSpeed;
   v_kind = digitLight > 0.5 ? 1 : kind;
+#ifdef GIFT_SHAPES
+  if (gather && uShape > 0.0) {
+    float shine = pow(0.5 + 0.5 * sin(aPhase * 63.0 + u_time * 3.2), 10.0);
+    float light = 0.50 + shine * 2.1;
+    vec3 tint = mix(vec3(1.6, 0.19, 0.39), vec3(1.25, 0.87, 0.46), uName);
+    v_color = mix(v_color, tint * light, uShape);
+    v_rippleBoost *= 1.0 - uShape;
+    float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
+    float pointScale = clamp(u_pixelScale * min(1.0, aspect) / 820.0, 0.52, 1.3);
+    gl_PointSize = mix(gl_PointSize, (3.4 + shine * 3.3) * pointScale, uShape);
+    if (uShape > 0.5) v_kind = 1;
+  }
+#endif
 }
 `;
 
@@ -703,6 +739,8 @@ export class TreeParticles {
       u_densityNormalizer: { value: 1.45 },
       u_scatter: { value: 0 },
       u_scatterTwist: { value: 1.35 },
+      uShape: { value: 0 },
+      uName: { value: 0 },
       u_countdown: { value: -1 },
       u_countdownRestore: { value: 0 },
       u_treeVisible: { value: true },
@@ -1103,6 +1141,18 @@ export class TreeParticles {
     this.uniforms.u_pulseStrength.value = 1.0;
   }
 
+  bindShapes(heart, name) {
+    this.geometry.setAttribute('aHeart', new THREE.BufferAttribute(heart, 3));
+    this.geometry.setAttribute('aName', new THREE.BufferAttribute(name, 3));
+    this.material.defines.GIFT_SHAPES = 1;
+    this.material.needsUpdate = true;
+  }
+
+  setShape(amount, name) {
+    this.uniforms.uShape.value = amount;
+    this.uniforms.uName.value = name;
+  }
+
   prepareCountdown() {
     this.uniforms.u_digits.value ??= createDigitTexture();
   }
@@ -1127,6 +1177,8 @@ export class TreeParticles {
     this.starUniforms.u_intro.value = introProgress;
     this.starUniforms.u_countdownVisibility.value = 1 - smooth(countdown / 0.58) *
       (1 - smooth(scatterFactor)) * (1 - countdownRestore);
+
+    this.starUniforms.u_countdownVisibility.value *= 1 - this.uniforms.uShape.value;
 
     this.bigSnowUniforms.u_time.value = elapsed;
     this.bigSnowUniforms.u_pixelScale.value = pixelScale;

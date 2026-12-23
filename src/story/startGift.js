@@ -1,6 +1,7 @@
 import './gift.css';
 import { Experience } from '../scene/Experience.js';
 import { SoundEngine } from '../audio/SoundEngine.js';
+import { heart, nameCloud, shapeAt, SHAPE_MS } from '../scene/shapes.js';
 import { GiftView } from '../ui/GiftView.js';
 import { BlessingFinale } from '../ui/BlessingFinale.js';
 import { StoryDirector, ending, wait } from './StoryDirector.js';
@@ -63,6 +64,17 @@ export function startGift(canvas, gift, showError) {
   });
   scene.setTheme(gift.themeId);
   scene.setAutoRotate(!reduced);
+  const tree = scene.treeParticles;
+  const name = gift.name?.trim() || blessing.to;
+  const count = tree.geometry.getAttribute('position').count;
+  let shapesReady = false;
+  if (!reduced && gift.shapes) {
+    nameCloud(name, count).then(points => {
+      if (!points) return;
+      tree.bindShapes(heart(count), points);
+      shapesReady = true;
+    }).catch(error => console.warn('姓名粒子不可用，改为字幕', error));
+  }
   const finale = new BlessingFinale(document.querySelector('#blessing-finale'),
     () => scene.targetTheme, fireSound);
   let rows = [];
@@ -72,6 +84,8 @@ export function startGift(canvas, gift, showError) {
   });
   const director = new StoryDirector(() => {
     finale.cancel();
+    tree.setShape(0, 0);
+    scene.setAutoRotate(!reduced);
     scene.finishIntro();
     scene.resetView();
     photos.textContent = '浏览照片';
@@ -97,6 +111,19 @@ export function startGift(canvas, gift, showError) {
     return memories(rows, scene, view, signal);
   }
 
+  async function dedication(signal) {
+    scene.setMode('TREE');
+    if (!shapesReady) {
+      view.stage('dedication');
+      view.show('献给', name);
+      return wait(3200, signal);
+    }
+    view.stage('shapes');
+    scene.setAutoRotate(false);
+    await wait(SHAPE_MS, signal, ms => tree.setShape(...shapeAt(ms)));
+    if (!signal.aborted) scene.setAutoRotate(true);
+  }
+
   async function fireworks(signal) {
     view.stage('fireworks');
     if (reduced) {
@@ -119,7 +146,7 @@ export function startGift(canvas, gift, showError) {
 
   function play() {
     sound.restartMusic();
-    director.play([intro, signal => view.letter(signal, reduced), gallery, fireworks])
+    director.play([intro, signal => view.letter(signal, reduced), gallery, dedication, fireworks])
       .catch(error => showError(error.message));
   }
   const syncSound = () => {

@@ -106,3 +106,23 @@ test('the ending shows the blessing once, including the no-photo countdown fallb
   assert.deepEqual(ending(1), ['photoShow', 'text']);
   assert.deepEqual(ending(6), ['photoShow', 'text']);
 });
+
+test('shape animation receives bounded visible time and stops on abort', async t => {
+  const { tick, hide } = mockFrames(t);
+  const elapsed = [];
+  const controller = new AbortController();
+  const step = wait(10000, controller.signal, ms => elapsed.push(ms));
+  tick(0);
+  tick(3500);
+  hide(true);
+  hide(false);
+  tick(19500);
+  tick(27500);
+  await step;
+  assert.deepEqual(elapsed, [0, 3500, 3500, 10000]);
+  const next = wait(10000, controller.signal, ms => elapsed.push(ms));
+  controller.abort();
+  tick(30000);
+  await assert.rejects(next, { name: 'AbortError' });
+  assert.equal(elapsed.length, 4);
+});
