@@ -83,7 +83,16 @@ body.gift-mode > :not(#gift, #scene, #webgl-error, #blessing-finale, #cam-hud, #
   gap: 8px;
   color: var(--gift-text);
 }
-#gift .gift-display button { width: 42px; padding: 0; }
+#gift .gift-display [name="fullscreen"] { width: 42px; padding: 0; }
+#gift .gift-display [name="nextSong"] { padding: 0 12px; gap: 6px; white-space: nowrap; }
+.gift-display [name="nextSong"] span {
+  color: var(--gift-accent);
+  font: 500 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .gift-display [name="nextSong"] { position: absolute; top: calc(100% + 5px); left: 0; }
+}
 .gift-display [aria-pressed="true"] path:first-child,
 .gift-display [aria-pressed="false"] path:last-child { display: none; }
 .gift-theme { position: relative; padding: 0 13px; pointer-events: auto; }

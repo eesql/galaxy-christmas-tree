@@ -20,10 +20,11 @@ test('gift config validates IDs, bounds gallery, resolves music and falls back t
 
 test('personal files replace demo assets in natural order and preserve Vite URLs', () => {
   const photos = {'/10.JPG':'/assets/ten.jpg', '/2.webp':'/assets/two.webp'};
-  const music = {'/2.mp3':'/assets/b.mp3', '/1.mp3':'/assets/a.mp3'};
+  const music = {'/10.mp3':'/assets/b.mp3', '/2.mp3':'/assets/a.mp3'};
   const result = withMedia(prepareGift(gift), photos, music);
   assert.deepEqual(result.memories.map(row => row.src), ['/assets/two.webp','/assets/ten.jpg']);
   assert.equal(result.music.src, '/assets/a.mp3');
+  assert.deepEqual(result.music.playlist, ['/assets/a.mp3', '/assets/b.mp3']);
   assert.equal(result.memories[0].duration, 5000);
   assert.equal(result.name, '亲爱的小朋友');
   assert.equal(result.blessing.to, '致亲爱的小朋友');

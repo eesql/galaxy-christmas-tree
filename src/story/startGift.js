@@ -48,7 +48,7 @@ export function startGift(canvas, gift, showError) {
   const view = new GiftView(gift);
   const sound = new SoundEngine({ deferStart: true, music: gift.music });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const { music, skip, replay, photos, open } = view.buttons;
+  const { music, nextSong, skip, replay, photos, open } = view.buttons;
   const { blessing } = gift;
   const fireSound = (type, detail) => sound.playFireworkEvent(type, detail);
   const scene = new Experience(canvas, {
@@ -174,11 +174,21 @@ export function startGift(canvas, gift, showError) {
       })
       .catch(error => showError(error.message));
   }
+  const songCount = gift.music?.playlist?.length ?? 0;
+  nextSong.hidden = songCount < 2;
+  nextSong.onclick = () => sound.nextGiftTrack();
+  const songNumber = nextSong.querySelector('span');
   const syncSound = () => {
+    if (songCount > 1) {
+      const current = sound.giftTrackIndex + 1;
+      songNumber.textContent = current + '/' + songCount;
+      nextSong.title = '当前第 ' + current + ' 首，点击切换到第 ' + (current % songCount + 1) + ' 首';
+    }
     music.textContent = sound.isPlaying ? '静音' : '开启音乐';
     music.setAttribute('aria-pressed', String(sound.isPlaying));
   };
   sound.setOnChange(syncSound);
+  syncSound();
   document.addEventListener('visibilitychange', () => sound.setPageHidden(document.hidden));
   open.onclick = () => {
     // Keep both fullscreen and audio unlock in the original user gesture.

@@ -58,12 +58,14 @@ export function prepareGift(config) {
 export function withMedia(config, photos, music) {
   const order = new Intl.Collator('zh-CN', { numeric: true });
   const paths = Object.keys(photos).sort(order.compare).slice(0, 25);
-  const song = Object.keys(music).sort(order.compare)[0];
+  const playlist = Object.keys(music).sort(order.compare).map(path => music[path]);
   return {
     ...config,
     memories: paths.length ? paths.map((path, i) => ({
       id: 'local-' + i, src: photos[path], duration: 5000,
     })) : config.memories,
-    music: song ? { volume: 0.55, loop: true, ...config.music, src: music[song] } : config.music,
+    music: playlist.length
+      ? { volume: 0.55, loop: true, ...config.music, src: playlist[0], playlist }
+      : config.music,
   };
 }

@@ -29,6 +29,8 @@ export class SoundEngine {
     this.enabled = true;
     this.readyToPlay = !options.deferStart;
     this.music = options.music;
+    this.giftTrackIndex = 0;
+    this.musicNode = null;
     this.musicFile = null;
     this.fileFailed = false;
     this.currentTrackIdx = 0;
@@ -359,12 +361,13 @@ export class SoundEngine {
   // 必须在点击调用栈内发起 play，不能等 AudioContext.resume 完成再播。
   async _playFile() {
     if (!this.musicFile) {
-      const file = this.musicFile = new Audio(this.music.src);
+      const file = this.musicFile = new Audio(this.music.playlist?.[this.giftTrackIndex] ?? this.music.src);
       file.loop = this.music.loop ?? true;
       file.volume = clamp(this.music.volume ?? 0.55, 0, 1);
       file.onerror = () => this._fallbackToSynth(file);
       file.onended = () => this._emitChange();
-      this.ctx.createMediaElementSource?.(file).connect(this.musicGain);
+      this.musicNode = this.ctx.createMediaElementSource?.(file);
+      this.musicNode?.connect(this.musicGain);
     }
     const file = this.musicFile;
     if (!file.paused || file.ended) return;
@@ -380,10 +383,33 @@ export class SoundEngine {
     this._emitChange();
   }
 
+  _releaseMusicFile() {
+    const file = this.musicFile;
+    if (!file) return;
+    this.musicFile = null;
+    file.onerror = file.onended = null;
+    file.pause();
+    this.musicNode?.disconnect();
+    this.musicNode = null;
+    file.removeAttribute?.('src');
+    file.load?.();
+  }
+
+  nextGiftTrack() {
+    const count = this.music?.playlist?.length ?? 0;
+    if (count < 2) return;
+    this.giftTrackIndex = (this.giftTrackIndex + 1) % count;
+    this._releaseMusicFile();
+    this.fileFailed = false;
+    // 封面只选曲，静音和后台状态由 restartMusic / unlock 保留。
+    const playback = this.readyToPlay ? this.restartMusic() : undefined;
+    this._emitChange();
+    return playback;
+  }
+
   _fallbackToSynth(file) {
     if (file !== this.musicFile) return;
-    file.pause();
-    this.musicFile = null;
+    this._releaseMusicFile();
     this.fileFailed = true;
     this.startMusicPlayback();
   }
@@ -663,10 +689,7 @@ export class SoundEngine {
 
   dispose() {
     this.stopMusicPlayback();
-    if (this.musicFile) {
-      this.musicFile.onerror = this.musicFile.onended = null;
-      this.musicFile = null;
-    }
+    this._releaseMusicFile();
     this._iosHtmlAudio = null;
     globalThis.clearTimeout(this._preloadTimer);
     this._preloadTimer = 0;
