@@ -3,6 +3,7 @@ import { Experience } from '../scene/Experience.js';
 import { SoundEngine } from '../audio/SoundEngine.js';
 import { heart, nameCloud, shapeAt, SHAPE_MS } from '../scene/shapes.js';
 import { GestureControls } from '../ui/GestureControls.js';
+import { enterFullscreen, getFullscreenElement } from '../ui/MobileLandscape.js';
 import { GiftView } from '../ui/GiftView.js';
 import { BlessingFinale } from '../ui/BlessingFinale.js';
 import { StoryDirector, ending, wait } from './StoryDirector.js';
@@ -47,7 +48,7 @@ export function startGift(canvas, gift, showError) {
   const view = new GiftView(gift);
   const sound = new SoundEngine({ deferStart: true, music: gift.music });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const { music, skip, replay, photos, open } = view.buttons;
+  const { music, nextSong, skip, replay, photos, open } = view.buttons;
   const { blessing } = gift;
   const fireSound = (type, detail) => sound.playFireworkEvent(type, detail);
   const scene = new Experience(canvas, {
@@ -65,6 +66,10 @@ export function startGift(canvas, gift, showError) {
     playFireworksWithoutPhotos: done => finale.play(blessing, done, { standalone: true }),
   });
   scene.setTheme(gift.themeId);
+  view.setupDisplay(id => {
+    scene.setTheme(id);
+    sound.playSfx('theme');
+  });
   scene.setAutoRotate(!reduced);
   const tree = scene.treeParticles;
   const name = gift.name?.trim() || blessing.to;
@@ -169,13 +174,28 @@ export function startGift(canvas, gift, showError) {
       })
       .catch(error => showError(error.message));
   }
+  const songCount = gift.music?.playlist?.length ?? 0;
+  nextSong.hidden = songCount < 2;
+  nextSong.onclick = () => sound.nextGiftTrack();
+  const songNumber = nextSong.querySelector('span');
   const syncSound = () => {
+    if (songCount > 1) {
+      const current = sound.giftTrackIndex + 1;
+      songNumber.textContent = current + '/' + songCount;
+      nextSong.title = '当前第 ' + current + ' 首，点击切换到第 ' + (current % songCount + 1) + ' 首';
+    }
     music.textContent = sound.isPlaying ? '静音' : '开启音乐';
     music.setAttribute('aria-pressed', String(sound.isPlaying));
   };
   sound.setOnChange(syncSound);
+  syncSound();
   document.addEventListener('visibilitychange', () => sound.setPageHidden(document.hidden));
-  open.onclick = replay.onclick = play;
+  open.onclick = () => {
+    // Keep both fullscreen and audio unlock in the original user gesture.
+    void enterFullscreen();
+    play();
+  };
+  replay.onclick = play;
   music.onclick = () => sound.toggle();
   skip.onclick = () => director.skip();
   photos.onclick = () => {
@@ -184,7 +204,7 @@ export function startGift(canvas, gift, showError) {
     syncPhotos();
   };
   window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || getFullscreenElement()) return;
     if (director.run) director.skip();
     else if (scene.mode === 'FOCUS') scene.exitFocus();
   });

@@ -557,7 +557,7 @@ test('未指定歌曲或加载失败时保留合成音乐', () => {
   assert.equal(musicSource({ src: 'song.mp3' }, false), 'file');
 });
 
-function giftAudio(t, play) {
+function giftAudio(t, play, playlist) {
   const log = { instances: [], oscillators: [], filters: [], buffersStarted: 0, resumes: 0, suspends: 0 };
   globalThis.AudioContext = createFakeAudioContextClass(log);
   const files = [];
@@ -575,7 +575,7 @@ function giftAudio(t, play) {
   };
   const engine = new SoundEngine({
     deferStart: true,
-    music: { src: './audio/song.mp3', volume: 0.55, loop: true },
+    music: { src: './audio/song.mp3', volume: 0.55, loop: true, playlist },
   });
   t.after(() => {
     engine.dispose();
@@ -647,4 +647,53 @@ test('音频解码失败后只启动一个合成音乐定时器', async (t) => {
   const first = engine.musicTimer;
   await engine.unlock();
   assert.equal(engine.musicTimer, first);
+});
+
+const songs = ['./audio/song.mp3', './audio/instrumental.mp3'];
+
+test('封面切歌不提前播放，播放中切换不叠音，重播沿用所选曲目', async t => {
+  const { engine, files } = giftAudio(t, null, songs);
+  await engine.nextGiftTrack();
+  assert.equal(files.length, 0);
+  assert.equal(engine.readyToPlay, false);
+  await engine.restartMusic();
+  assert.equal(files[0].src, songs[1]);
+  assert.equal(files[0].loop, true);
+  await engine.nextGiftTrack();
+  assert.equal(files[0].paused, true);
+  assert.equal(files[1].src, songs[0]);
+  assert.equal(engine.isPlaying, true);
+  await engine.nextGiftTrack();
+  await engine.restartMusic();
+  assert.equal(engine.musicFile.src, songs[1]);
+  assert.equal(files.filter(file => !file.paused).length, 1);
+});
+
+test('静音或后台切歌保持安静，恢复时播放新曲目', async t => {
+  const { engine, files } = giftAudio(t, null, songs);
+  await engine.restartMusic();
+  await engine.toggle();
+  await engine.nextGiftTrack();
+  assert.equal(engine.enabled, false);
+  assert.ok(files.every(file => file.paused));
+  await engine.toggle();
+  assert.equal(engine.musicFile.src, songs[1]);
+  await engine.setPageHidden(true);
+  await engine.nextGiftTrack();
+  assert.ok(files.every(file => file.paused));
+  await engine.setPageHidden(false);
+  assert.equal(engine.musicFile.src, songs[0]);
+  assert.equal(engine.isPlaying, true);
+});
+
+test('损坏的 MP3 回退合成音乐后仍能切换到有效文件', async t => {
+  const { engine } = giftAudio(t, file => {
+    if (file.src === songs[0]) return Promise.reject(new Error('bad media'));
+  }, songs);
+  await engine.restartMusic();
+  assert.ok(engine.musicTimer);
+  await engine.nextGiftTrack();
+  assert.equal(engine.musicTimer, 0);
+  assert.equal(engine.musicFile.src, songs[1]);
+  assert.equal(engine.isPlaying, true);
 });
